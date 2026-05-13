@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude 機能ガイド</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      flex-shrink: 0;
+    }
+
+    header .logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+    header p { font-size: 0.75rem; color: #aaa; }
+
+    .suggestions {
+      padding: 12px 16px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+      background: #fff;
+      border-bottom: 1px solid #e5e5e5;
+    }
+
+    .suggestions::-webkit-scrollbar { display: none; }
+
+    .chip {
+      white-space: nowrap;
+      background: #ede9fe;
+      color: #5b21b6;
+      border: 1px solid #ddd6fe;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .chip:hover { background: #ddd6fe; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: #1a1a2e;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.assistant {
+      align-self: flex-start;
+      background: #fff;
+      color: #1a1a1a;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .msg.assistant.streaming::after {
+      content: "▌";
+      animation: blink 0.7s infinite;
+    }
+
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    /* Markdown-like styling inside assistant messages */
+    .msg.assistant strong { font-weight: 700; }
+    .msg.assistant code {
+      background: #f3f4f6;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.85em;
+      font-family: "SF Mono", monospace;
+    }
+    .msg.assistant pre {
+      background: #1e1e2e;
+      color: #cdd6f4;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin-top: 8px;
+      font-size: 0.82em;
+      font-family: "SF Mono", monospace;
+    }
+    .msg.assistant pre code { background: none; padding: 0; color: inherit; }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #888;
+      text-align: center;
+      gap: 8px;
+      padding: 32px;
+    }
+
+    .empty-state .icon { font-size: 3rem; }
+    .empty-state h2 { font-size: 1.2rem; color: #444; }
+    .empty-state p { font-size: 0.85rem; max-width: 300px; }
+
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #fff;
+      border-top: 1px solid #e5e5e5;
+      flex-shrink: 0;
+    }
+
+    #input {
+      flex: 1;
+      border: 1px solid #d1d5db;
+      border-radius: 24px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      outline: none;
+      resize: none;
+      line-height: 1.5;
+      max-height: 120px;
+      overflow-y: auto;
+      transition: border-color 0.15s;
+    }
+
+    #input:focus { border-color: #7c3aed; }
+
+    button[type="submit"] {
+      width: 40px;
+      height: 40px;
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      align-self: flex-end;
+      transition: background 0.15s;
+    }
+
+    button[type="submit"]:hover { background: #6d28d9; }
+    button[type="submit"]:disabled { background: #c4b5fd; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">✦</div>
+    <div>
+      <h1>Claude 機能ガイド</h1>
+      <p>Claude Code・Chat・Projects など何でも聞いてください</p>
+    </div>
+  </header>
+
+  <div class="suggestions" id="suggestions">
+    <button class="chip" data-q="Claude Code でできることを教えて">Claude Code でできること</button>
+    <button class="chip" data-q="Projectsとは何ですか？どう使いますか？">Projects の使い方</button>
+    <button class="chip" data-q="Claude Code のフック機能について教えて">フック機能</button>
+    <button class="chip" data-q="MCPサーバーとは何ですか？">MCPサーバーとは</button>
+    <button class="chip" data-q="モデルの違いは？OpusとSonnetはどう使い分ける？">モデルの使い分け</button>
+    <button class="chip" data-q="CLAUDE.mdファイルの使い方を教えて">CLAUDE.md の使い方</button>
+    <button class="chip" data-q="Claude API でストリーミングするには？">APIストリーミング</button>
+    <button class="chip" data-q="スラッシュコマンドの一覧を教えて">スラッシュコマンド</button>
+  </div>
+
+  <div id="messages">
+    <div class="empty-state" id="emptyState">
+      <div class="icon">✦</div>
+      <h2>何でも聞いてください</h2>
+      <p>Claude の機能についてわからないことがあれば、上のボタンや下の入力欄から質問してみましょう</p>
+    </div>
+  </div>
+
+  <form id="form">
+    <textarea id="input" placeholder="質問を入力..." rows="1"></textarea>
+    <button type="submit" id="sendBtn">↑</button>
+  </form>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const emptyState = document.getElementById("emptyState");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let history = [];
+    let isStreaming = false;
+
+    // Auto-resize textarea
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    });
+
+    // Enter to send (Shift+Enter for newline)
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (!isStreaming) form.dispatchEvent(new Event("submit"));
+      }
+    });
+
+    // Suggestion chips
+    document.getElementById("suggestions").querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        if (isStreaming) return;
+        input.value = chip.dataset.q;
+        form.dispatchEvent(new Event("submit"));
+      });
+    });
+
+    function appendMessage(role, text) {
+      if (emptyState) emptyState.remove();
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      if (role === "assistant") {
+        div.innerHTML = renderMarkdown(text);
+      } else {
+        div.textContent = text;
+      }
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    function renderMarkdown(text) {
+      // Very simple markdown rendering
+      return text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*(.+?)\*/g, "<em>$1</em>")
+        .replace(/^### (.+)$/gm, "<strong>$1</strong>")
+        .replace(/^## (.+)$/gm, "<strong>$1</strong>")
+        .replace(/^# (.+)$/gm, "<strong>$1</strong>")
+        .replace(/^- (.+)$/gm, "• $1")
+        .replace(/\n/g, "<br>");
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text || isStreaming) return;
+
+      input.value = "";
+      input.style.height = "auto";
+      isStreaming = true;
+      sendBtn.disabled = true;
+
+      appendMessage("user", text);
+      history.push({ role: "user", content: text });
+
+      const assistantDiv = document.createElement("div");
+      assistantDiv.className = "msg assistant streaming";
+      messagesEl.appendChild(assistantDiv);
+
+      let accumulated = "";
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: history }),
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const data = line.slice(6);
+            if (data === "[DONE]") continue;
+            try {
+              const { text } = JSON.parse(data);
+              accumulated += text;
+              assistantDiv.innerHTML = renderMarkdown(accumulated);
+              messagesEl.scrollTop = messagesEl.scrollHeight;
+            } catch {}
+          }
+        }
+      } catch (err) {
+        accumulated = "エラーが発生しました。APIキーが設定されているか確認してください。";
+        assistantDiv.innerHTML = renderMarkdown(accumulated);
+      }
+
+      assistantDiv.classList.remove("streaming");
+      history.push({ role: "assistant", content: accumulated });
+      isStreaming = false;
+      sendBtn.disabled = false;
+      input.focus();
+    });
+  </script>
+</body>
+</html>
