@@ -4,7 +4,6 @@ from flask import Flask, request, stream_with_context, Response, send_from_direc
 import anthropic
 
 app = Flask(__name__, static_folder="../templates")
-client = anthropic.Anthropic()
 
 SYSTEM_PROMPT = """あなたはClaudeの機能に詳しいサポートアシスタントです。
 ユーザーがClaudeの各種機能について質問したとき、わかりやすく・具体的に答えてください。
@@ -32,16 +31,34 @@ def index():
 def chat():
     data = request.json
     messages = data.get("messages", [])
+    api_key = data.get("api_key", "").strip()
+
+    if not api_key:
+        api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+
+    if not api_key:
+        def error_gen():
+            yield f"data: {json.dumps({'error': 'APIキーが設定されていません。画面上部の設定アイコンからAPIキーを入力してください。'})}\n\n"
+            yield "data: [DONE]\n\n"
+        return Response(stream_with_context(error_gen()), mimetype="text/event-stream",
+                        headers={"Cache-Control": "no-cache"})
+
+    client = anthropic.Anthropic(api_key=api_key)
 
     def generate():
-        with client.messages.stream(
-            model="claude-opus-4-6",
-            max_tokens=4096,
-            system=SYSTEM_PROMPT,
-            messages=messages,
-        ) as stream:
-            for text in stream.text_stream:
-                yield f"data: {json.dumps({'text': text})}\n\n"
+        try:
+            with client.messages.stream(
+                model="claude-opus-4-6",
+                max_tokens=4096,
+                system=SYSTEM_PROMPT,
+                messages=messages,
+            ) as stream:
+                for text in stream.text_stream:
+                    yield f"data: {json.dumps({'text': text})}\n\n"
+        except anthropic.AuthenticationError:
+            yield f"data: {json.dumps({'error': 'APIキーが無効です。正しいキーを入力してください。'})}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'error': f'エラーが発生しました: {str(e)}'})}\n\n"
         yield "data: [DONE]\n\n"
 
     return Response(

@@ -40,6 +40,92 @@
     header h1 { font-size: 1.1rem; font-weight: 600; }
     header p { font-size: 0.75rem; color: #aaa; }
 
+    .key-btn {
+      margin-left: auto;
+      background: none;
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s;
+    }
+    .key-btn:hover { background: rgba(255,255,255,0.1); }
+    .key-btn.set { border-color: #4ade80; color: #4ade80; }
+
+    /* API Key Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      width: min(420px, 90vw);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .modal h2 { font-size: 1.1rem; margin-bottom: 8px; }
+    .modal p { font-size: 0.82rem; color: #666; margin-bottom: 16px; line-height: 1.5; }
+    .modal input {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-family: monospace;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .modal input:focus { border-color: #7c3aed; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .btn-primary {
+      background: #7c3aed; color: #fff; border: none;
+      border-radius: 8px; padding: 8px 18px; font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #6d28d9; }
+    .btn-secondary {
+      background: #f3f4f6; color: #374151; border: none;
+      border-radius: 8px; padding: 8px 18px; font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background: #fee2e2; color: #dc2626; border: none;
+      border-radius: 8px; padding: 8px 14px; font-size: 0.88rem;
+      cursor: pointer; margin-right: auto;
+    }
+
+    /* Banner when no key */
+    .no-key-banner {
+      background: #fef3c7;
+      border-bottom: 1px solid #fcd34d;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      color: #92400e;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .no-key-banner button {
+      margin-left: auto;
+      background: #d97706; color: #fff; border: none;
+      border-radius: 6px; padding: 4px 12px; font-size: 0.8rem;
+      cursor: pointer;
+    }
+
     .suggestions {
       padding: 12px 16px;
       display: flex;
@@ -192,13 +278,33 @@
   </style>
 </head>
 <body>
+  <!-- API Key Modal -->
+  <div class="modal-overlay" id="keyModal">
+    <div class="modal">
+      <h2>🔑 APIキーを設定</h2>
+      <p>Anthropic の API キーを入力してください。キーはブラウザの localStorage に保存され、サーバーには送信時のみ使用されます。</p>
+      <input type="password" id="keyInput" placeholder="sk-ant-..." autocomplete="off" />
+      <div class="modal-actions">
+        <button class="btn-danger" id="clearKeyBtn" style="display:none">削除</button>
+        <button class="btn-secondary" id="cancelKeyBtn">キャンセル</button>
+        <button class="btn-primary" id="saveKeyBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
   <header>
     <div class="logo">✦</div>
     <div>
       <h1>Claude 機能ガイド</h1>
       <p>Claude Code・Chat・Projects など何でも聞いてください</p>
     </div>
+    <button class="key-btn" id="keyBtn">🔑 APIキー設定</button>
   </header>
+
+  <div class="no-key-banner" id="noKeyBanner" style="display:none">
+    ⚠️ APIキーが未設定です。チャットを使うには設定が必要です。
+    <button onclick="openKeyModal()">今すぐ設定</button>
+  </div>
 
   <div class="suggestions" id="suggestions">
     <button class="chip" data-q="Claude Code でできることを教えて">Claude Code でできること</button>
@@ -233,6 +339,59 @@
 
     let history = [];
     let isStreaming = false;
+
+    // --- API Key Management ---
+    function getApiKey() { return localStorage.getItem("anthropic_api_key") || ""; }
+    function saveApiKey(k) { localStorage.setItem("anthropic_api_key", k); }
+    function clearApiKey() { localStorage.removeItem("anthropic_api_key"); }
+
+    function updateKeyUI() {
+      const key = getApiKey();
+      const btn = document.getElementById("keyBtn");
+      const banner = document.getElementById("noKeyBanner");
+      if (key) {
+        btn.textContent = "🔑 APIキー設定済み";
+        btn.classList.add("set");
+        banner.style.display = "none";
+      } else {
+        btn.textContent = "🔑 APIキー設定";
+        btn.classList.remove("set");
+        banner.style.display = "flex";
+      }
+    }
+
+    function openKeyModal() {
+      const key = getApiKey();
+      document.getElementById("keyInput").value = key ? "●".repeat(20) : "";
+      document.getElementById("clearKeyBtn").style.display = key ? "block" : "none";
+      document.getElementById("keyModal").classList.add("open");
+      if (!key) document.getElementById("keyInput").focus();
+    }
+
+    document.getElementById("keyBtn").addEventListener("click", openKeyModal);
+    document.getElementById("cancelKeyBtn").addEventListener("click", () => {
+      document.getElementById("keyModal").classList.remove("open");
+    });
+    document.getElementById("keyModal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) e.currentTarget.classList.remove("open");
+    });
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      const val = document.getElementById("keyInput").value.trim();
+      if (val && !val.startsWith("●")) saveApiKey(val);
+      document.getElementById("keyModal").classList.remove("open");
+      updateKeyUI();
+    });
+    document.getElementById("clearKeyBtn").addEventListener("click", () => {
+      clearApiKey();
+      document.getElementById("keyInput").value = "";
+      document.getElementById("clearKeyBtn").style.display = "none";
+      updateKeyUI();
+    });
+    document.getElementById("keyInput").addEventListener("focus", (e) => {
+      if (e.target.value.startsWith("●")) e.target.value = "";
+    });
+
+    updateKeyUI();
 
     // Auto-resize textarea
     input.addEventListener("input", () => {
@@ -309,7 +468,7 @@
         const res = await fetch("/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: history }),
+          body: JSON.stringify({ messages: history, api_key: getApiKey() }),
         });
 
         const reader = res.body.getReader();
@@ -328,8 +487,12 @@
             const data = line.slice(6);
             if (data === "[DONE]") continue;
             try {
-              const { text } = JSON.parse(data);
-              accumulated += text;
+              const parsed = JSON.parse(data);
+              if (parsed.error) {
+                accumulated = `⚠️ ${parsed.error}`;
+              } else {
+                accumulated += parsed.text || "";
+              }
               assistantDiv.innerHTML = renderMarkdown(accumulated);
               messagesEl.scrollTop = messagesEl.scrollHeight;
             } catch {}
